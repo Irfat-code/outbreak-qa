@@ -16,9 +16,34 @@ from src.config import (CHUNK_HEADERS, CHUNK_OVERLAP_WORDS, CHUNK_WORDS, EMBED_M
 from src.backends import search_text
 
 
+def normalize_date(value: str) -> str:
+    """Return an ISO date (YYYY-MM-DD, or YYYY-MM / YYYY when that's all we know).
+
+    Excel re-saves dates in the computer's local format (e.g. 30/08/2026), and
+    '04/06/2026' is ambiguous. Slash dates are read day-first, as Excel writes
+    them on a Nigerian/UK-locale computer.
+    """
+    v = (value or "").strip()
+    if not v or re.fullmatch(r"\d{4}(-\d{2}){0,2}", v):
+        return v
+    m = re.fullmatch(r"(\d{1,2})[/.](\d{1,2})[/.](\d{4})", v)
+    if m:
+        day, month, year = int(m.group(1)), int(m.group(2)), m.group(3)
+        if month > 12 and day <= 12:          # clearly month-first, e.g. 08/30/2026
+            day, month = month, day
+        return f"{year}-{month:02d}-{day:02d}"
+    m = re.fullmatch(r"(\d{1,2})[/.](\d{4})", v)   # 03/2020
+    if m:
+        return f"{m.group(2)}-{int(m.group(1)):02d}"
+    return v
+
+
 def load_sources() -> dict:
     with open(SOURCES_CSV, newline="", encoding="utf-8") as f:
-        return {r["doc_id"]: r for r in csv.DictReader(f)}
+        rows = {r["doc_id"]: r for r in csv.DictReader(f)}
+    for r in rows.values():
+        r["pub_date"] = normalize_date(r["pub_date"])
+    return rows
 
 
 def read_pdf(path) -> list[tuple[int, str]]:

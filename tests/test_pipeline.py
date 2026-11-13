@@ -318,3 +318,32 @@ def test_search_text_uses_header_but_passage_stays_clean():
     assert search_text({"text": "only text"}) == "only text"
     p = ans.build_prompt("q", [dict(fake_chunks()[0], header="HEADER-ONLY")])
     assert "HEADER-ONLY" not in p       # header is for search, not shown as passage text
+
+
+def test_grade_saves_marks_and_reports_accuracy(tmp_path, capsys):
+    import csv
+    from eval import grade
+    path = tmp_path / "run.csv"
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=["qid", "type", "question", "answer", "cited_docs", "manual_correct", "error"])
+        w.writeheader()
+        w.writerow({"qid": "n01", "question": "q1", "answer": "19 and 7"})
+        w.writerow({"qid": "n02", "question": "q2", "answer": "Lagos"})
+        w.writerow({"qid": "b05", "question": "q3", "answer": "", "error": "503"})
+    answers = iter(["x", "y", "p"])                 # 'x' is invalid and re-asked
+    grade.main([str(path)], ask=lambda _: next(answers))
+    rows = list(csv.DictReader(open(path, encoding="utf-8")))
+    assert [r["manual_correct"] for r in rows] == ["yes", "partial", ""]
+    out = capsys.readouterr().out
+    assert "50% fully correct" in out and "75% counting partial as half" in out
+
+
+def test_normalize_date_handles_excel_formats():
+    from src.ingest import normalize_date
+    assert normalize_date("30/08/2026") == "2026-08-30"
+    assert normalize_date("04/06/2026") == "2026-06-04"      # day-first, as Excel writes it here
+    assert normalize_date("08/30/2026") == "2026-08-30"      # unambiguous month-first
+    assert normalize_date("2026-05-16") == "2026-05-16"
+    assert normalize_date("2020-03") == "2020-03" and normalize_date("2017") == "2017"
+    assert normalize_date("03/2020") == "2020-03"
+    assert normalize_date("") == ""
