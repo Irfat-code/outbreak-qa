@@ -11,10 +11,9 @@ INDEX_DIR = ROOT / "data" / "index"      # chunks + embeddings (git-ignored)
 SOURCES_CSV = ROOT / "data" / "sources.csv"
 
 # --- LLM -------------------------------------------------------------------
-# Pin the exact model name you see in Google AI Studio (a stable Flash model,
-# not a "preview"). Write the same name in the README.
-LLM_PROVIDER = os.getenv("LLM_PROVIDER", "gemini")      # "gemini" or "anthropic"
-LLM_MODEL = os.getenv("LLM_MODEL", "PIN-ME-gemini-flash-model-name")
+# Pin the exact model name; every evaluation run records it.
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "groq")        # "groq", "gemini" or "anthropic"
+LLM_MODEL = os.getenv("LLM_MODEL", "openai/gpt-oss-120b")
 LLM_TEMPERATURE = 0.0                                   # deterministic-ish for eval
 LLM_MAX_RETRIES = 8                                     # ~5 min of patience for 503 busy spikes
 # Gap between calls. Raise it if you keep hitting per-minute (TPM/RPM) limits.
@@ -25,11 +24,11 @@ LLM_REASONING_EFFORT = os.getenv("LLM_REASONING_EFFORT", "low")
 # --- Retrieval backend ------------------------------------------------------
 # "fastembed" (dense, no PyTorch), "bm25" (keyword, pure Python),
 # "hybrid" (fastembed + bm25 combined) or "st" (PyTorch).
-RETRIEVER = os.getenv("RETRIEVER", "fastembed")
+RETRIEVER = os.getenv("RETRIEVER", "hybrid")
 # How many candidates each method contributes before hybrid fusion.
 HYBRID_CANDIDATES = 50
 # MiniLM reads only the first 256 tokens of a chunk; BAAI/bge-small-en-v1.5 reads 512.
-EMBED_MODEL = os.getenv("EMBED_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
+EMBED_MODEL = os.getenv("EMBED_MODEL", "BAAI/bge-small-en-v1.5")
 # Prefix each chunk with its document title/publisher for SEARCH only (not shown to the model
 # as passage text). Helps questions that name the source, e.g. "NCDC's guideline".
 CHUNK_HEADERS = os.getenv("CHUNK_HEADERS", "1") == "1"
@@ -41,7 +40,7 @@ CHUNK_WORDS = 220
 CHUNK_OVERLAP_WORDS = 40
 TOP_K = int(os.getenv("TOP_K", "5"))
 # If the best chunk scores below this, refuse without calling the LLM.
-# Scales differ: cosine (dense) is 0-1, BM25 is unbounded. Tune on Day 6.
+# Scales differ: cosine (dense) is 0-1, BM25 is unbounded.
 MIN_RETRIEVAL_SCORE = float(os.getenv("MIN_RETRIEVAL_SCORE",
                                       "4.0" if RETRIEVER == "bm25" else "0.30"))
 # For "hybrid", the threshold is applied to the embedding (cosine) score.

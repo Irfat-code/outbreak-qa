@@ -4,9 +4,9 @@ beautifulsoup4>=4.12
 numpy>=1.26
 fastembed>=0.4            # dense embeddings via ONNX, no PyTorch
 # sentence-transformers>=2.7  # only if RETRIEVER=st (needs PyTorch)
-google-genai>=1.0
+groq>=0.9                 # LLM provider (openai/gpt-oss-120b)
 python-dotenv>=1.0
-# optional fallback provider:
-# anthropic>=0.40
-# groq>=0.9                 # only if LLM_PROVIDER=groq
+# optional alternative providers:
+# google-genai>=1.0        # LLM_PROVIDER=gemini
+# anthropic>=0.40          # LLM_PROVIDER=anthropic
 pytest>=8.0
