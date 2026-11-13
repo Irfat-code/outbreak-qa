@@ -1,4 +1,8 @@
-# Grading notes: final run (`20261113-1132-bge-hybrid-final`)
+# Grading notes
+
+Covers the final run (`20261113-1132-bge-hybrid-final`) and the baseline (`20261104-1022-baseline`). Both were graded to the same standard: where the two runs gave the same answer, they got the same grade.
+
+# Final run (`20261113-1132-bge-hybrid-final`)
 
 Each answer was reviewed against the source passages, and claims in the answers were checked with `scripts/find_text.py`.
 
@@ -33,3 +37,30 @@ Each answer was reviewed against the source passages, and claims in the answers 
 - **e04:** the staffing ratio (one clinician per four patients) and assessment frequency (three times a day) are in the 2019 supportive care guideline.
 - **c06:** "version 7" and "first published 22 December 2021" are in the 2023 IPC guideline.
 - **n04:** reports both dates (WHO: 20 October; case study: 21 October), which is the best answer to a conflicting-sources question.
+
+# Baseline (`20261104-1022-baseline`)
+
+Embeddings only (all-MiniLM-L6-v2), no document headers, top 5. Same model and prompt as the final run.
+
+**Result: 24 correct, 8 partial, 7 wrong.** 62% fully correct, 72% counting partial answers as half.
+
+## Wrong (7)
+
+| Question | What the model did |
+|---|---|
+| b05, b08, c04, c06, c08, c09 | Refused ("Not in these documents."), but the answer is in the corpus. In each case the passage with the answer wasn't among the 5 retrieved. Hybrid retrieval with document headers fixed all of these except c04. |
+| b09: is Bundibugyo still spreading in Uganda? | "Yes… as of the latest report on 21 June 2026." The figures are right for 21 June, but that isn't the latest report: the 30 August report says Uganda's outbreak is over. |
+
+## Partial (8)
+
+| Question | Why partial |
+|---|---|
+| b02: health zones first affected | Names Mongbwalu and Rwampara, misses Bunia. |
+| b06: total confirmed cases in DRC | 1,048 is correct and dated (21 June), but it isn't the latest figure in the corpus (6,100 as of 30 August). |
+| b07: case fatality ratio | 17.7% (6 June), 25.5% (21 June) and 45.9% (9 August) are correct and dated, but it misses 48.4% (30 August). |
+| e03: antibody treatments and Bundibugyo | Right treatments, but says the documents give "no information" on Bundibugyo; the fact sheet says there are no approved therapeutics for it. |
+| e04: parts of supportive care | Misses fluid resuscitation and electrolyte management, the core of the guideline. |
+| n04: date Nigeria was declared Ebola-free | 20 October is correct, but it doesn't report the case study's 21 October. Flagging the disagreement is the point of this question. |
+| c03: high-priority vaccination groups | Older adults only (same answer and grade as the final run). |
+| c05: respiratory protection for health workers | Covers aerosol-generating procedures only, and misses the routine-care advice (respirator or medical mask). |
+

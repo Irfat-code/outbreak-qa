@@ -4,7 +4,7 @@ Ask a question about the 2026 Bundibugyo Ebola outbreak (DRC and Uganda), Nigeri
 
 **Results on a 39-question test set (final setup):**
 
-- **82%** of answers fully correct when reviewed against the source documents (87% counting partly correct answers as half)
+- **82%** of answers fully correct when reviewed against the source documents (87% counting partly correct answers as half), up from 62% (72%) in the baseline
 - **6 of 6** unanswerable questions correctly refused
 - **1 of 33** answerable questions wrongly refused, down from 6 in the baseline, after fixing retrieval
 
@@ -74,7 +74,7 @@ The test set ([`eval/questions.csv`](eval/questions.csv)) has 39 questions:
 | Conflicting sources | 2 | Sources that disagree; the best answer reports both |
 | Unanswerable | 6 | Facts not in the documents; the answer must be "Not in these documents." |
 
-Expected answers were written from the documents and checked with `scripts/find_text.py`. One turned out to be wrong (see "A case where the test was wrong" below). Each run is scored automatically (expected facts present, an expected document cited, correct refusal behaviour), and the final run was also reviewed by hand against the source passages with `eval/grade.py`. Every run is saved in [`eval/runs/`](eval/runs) with its settings.
+Expected answers were written from the documents and checked with `scripts/find_text.py`. One turned out to be wrong (see "A case where the test was wrong" below). Each run is scored automatically (expected facts present, an expected document cited, correct refusal behaviour), and both the baseline and final runs were also reviewed by hand against the source passages with `eval/grade.py`. Every run is saved in [`eval/runs/`](eval/runs) with its settings.
 
 ### Results
 
@@ -84,11 +84,11 @@ Expected answers were written from the documents and checked with `scripts/find_
 | Cites an expected document | 76% (25/33) | 91% (30/33) |
 | Answerable questions wrongly refused | 6/33 | 1/33 |
 | Unanswerable questions correctly refused | 6/6 | 6/6 |
-| **Manually reviewed against the sources** | not graded | **32 correct, 4 partial, 3 wrong: 82% (87% with partial as half)** |
+| **Manually reviewed against the sources** | 24 correct, 8 partial, 7 wrong: 62% (72% with partial as half) | **32 correct, 4 partial, 3 wrong: 82% (87% with partial as half)** |
 
 Automatic scores cover the 33 answerable questions; the manual review covers all 39, including the 6 unanswerable ones.
 
-Baseline: embeddings only (all-MiniLM-L6-v2), no document headers, top 5. Final: hybrid retrieval with bge-small-en-v1.5 and document headers, top 5. The model and prompt were the same in both. Full reports: [`baseline`](eval/runs/20261104-1022-baseline.md), [`final`](eval/runs/20261113-1132-bge-hybrid-final.md), and the [grading notes](eval/runs/final-grading-notes.md) explaining every answer graded below correct.
+Baseline: embeddings only (all-MiniLM-L6-v2), no document headers, top 5. Final: hybrid retrieval with bge-small-en-v1.5 and document headers, top 5. The model and prompt were the same in both. Full reports: [`baseline`](eval/runs/20261104-1022-baseline.md), [`final`](eval/runs/20261113-1132-bge-hybrid-final.md), and the [grading notes](eval/runs/final-grading-notes.md) explaining every answer graded below correct in both runs. Both runs were graded to the same standard: where they gave the same answer, they got the same grade.
 
 ### What I changed, and why
 
