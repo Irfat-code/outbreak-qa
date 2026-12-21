@@ -9,4 +9,5 @@ python-dotenv>=1.0
 # optional alternative providers:
 # google-genai>=1.0        # LLM_PROVIDER=gemini
 # anthropic>=0.40          # LLM_PROVIDER=anthropic
+streamlit>=1.40           # demo app (app.py)
 pytest>=8.0

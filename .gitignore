@@ -6,3 +6,4 @@ venv/
 data/raw/
 data/index/
 .pytest_cache/
+.streamlit/secrets.toml

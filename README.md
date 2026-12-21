@@ -149,7 +149,10 @@ python -m src.ingest                # parses, chunks and embeds them
 python -m src.answer "How many people died in Nigeria's 2014 Ebola outbreak according to WHO?"
 python -m eval.retrieval_eval       # retrieval-only evaluation, no API calls
 python -m eval.run_eval --label my-run
+streamlit run app.py                # the demo app, opens in your browser
 ```
+
+The demo shows each answer with numbered sources and the 5 passages the model was given. Example questions show saved answers from the evaluation run (only ones graded correct), so they cost no API calls. Live questions are capped at 10 per visit (`MAX_QUESTIONS_PER_SESSION`) and repeated questions are cached, to stay within the free model quota.
 
 WHO's document server (iris.who.int) blocks scripted downloads, so `download.py` lists any documents it couldn't fetch. Download those in a browser and save them in `data/raw/` named after their `doc_id` (for example `covid_ipc.pdf`).
 
@@ -162,6 +165,7 @@ src/ingest.py              parse, clean, chunk, embed
 src/retrieve.py            embeddings, BM25 and hybrid retrieval
 src/answer.py              prompt rules, citations, refusals
 src/llm.py                 one wrapper for all model providers
+app.py                     Streamlit demo
 eval/questions.csv         the 39-question test set
 eval/run_eval.py           end-to-end evaluation
 eval/retrieval_eval.py     retrieval-only evaluation
