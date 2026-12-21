@@ -53,7 +53,7 @@ question → hybrid retrieval: embeddings + BM25 keyword search, merged with rec
 
 ## Corpus
 
-17 public documents, listed with links and dates in [`data/sources.csv`](data/sources.csv). The documents themselves are not committed.
+17 public documents, listed with links and dates in [`data/sources.csv`](data/sources.csv). The documents themselves are not committed. The search index in `data/index/` is, so the hosted demo can run without downloading them; it contains their text split into passages. Copyright stays with each publisher (WHO publications are licensed CC BY-NC-SA 3.0 IGO), and every passage the app shows is credited to its document with a link.
 
 | Topic | Documents |
 |---|---|
@@ -151,6 +151,8 @@ python -m eval.retrieval_eval       # retrieval-only evaluation, no API calls
 python -m eval.run_eval --label my-run
 streamlit run app.py                # the demo app, opens in your browser
 ```
+
+To host the demo on [Streamlit Community Cloud](https://share.streamlit.io): sign in with GitHub, create an app from this repository with `app.py` as the main file, choose Python 3.12 under Advanced settings, and add `GROQ_API_KEY = "your-key"` in the Secrets box. The index is in the repository, so nothing else needs uploading.
 
 The demo shows each answer with numbered sources and the 5 passages the model was given. Example questions show saved answers from the evaluation run (only ones graded correct), so they cost no API calls. Live questions are capped at 10 per visit (`MAX_QUESTIONS_PER_SESSION`) and repeated questions are cached, to stay within the free model quota.
 

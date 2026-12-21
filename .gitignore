@@ -4,6 +4,12 @@ __pycache__/
 .venv/
 venv/
 data/raw/
-data/index/
+# The index is committed so the hosted demo can run without downloading the documents
+# (WHO's server blocks scripted downloads). It holds the documents' text in chunks.
+data/index/*
+!data/index/chunks.jsonl
+!data/index/embeddings.npy
+!data/index/settings.json
+!data/index/retriever.txt
 .pytest_cache/
 .streamlit/secrets.toml
