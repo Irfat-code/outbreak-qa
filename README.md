@@ -2,17 +2,24 @@
 
 Ask a question about the 2026 Bundibugyo Ebola outbreak (DRC and Uganda), Nigeria's 2014 Ebola outbreak, or COVID-19. The tool answers **only** from 17 documents (from WHO, Africa CDC, NCDC and one journal article), cites the passages it used with their publication dates, and replies *"Not in these documents."* when the answer isn't there.
 
-**Results on a 39-question test set (final setup):**
+**Results on a 39-question test set (current version, v2):**
 
-- **82%** of answers fully correct when reviewed against the source documents (87% counting partly correct answers as half), up from 62% (72%) in the baseline
+- **87%** of answers fully correct when reviewed against the source documents (91% counting partly correct answers as half), up from 82% (87%) in the first final version and 62% (72%) in the baseline
 - **6 of 6** unanswerable questions correctly refused
 - **1 of 33** answerable questions wrongly refused, down from 6 in the baseline, after fixing retrieval
+- **"Is it still spreading?"** questions now answered from the newest situation report: v2 puts that report first when a question asks about the current situation
 
-**Example answers** (from the final evaluation run, spacing tidied):
+**Demo:** `streamlit run app.py` shows each answer with its sources and the passages the model saw (see [Run it](#run-it)).
+
+**Example answers** (from the evaluation runs, spacing tidied):
 
 > **Q:** What is the total number of confirmed Bundibugyo cases in DRC?
 > **A:** The most recent report lists 6 100 laboratory‑confirmed Bundibugyo virus disease cases in the Democratic Republic of the Congo (as of 30 August 2026)【2】. Earlier reports gave lower totals (e.g., 1 048 confirmed cases on 21 June 2026【4】 and 515 confirmed cases on 6 June 2026【5】), showing the outbreak's growth over time.
 > *Cited: WHO AFRO situation reports (30 Aug and 21 June 2026); WHO Disease Outbreak News (8 June 2026)*
+
+> **Q:** Is Bundibugyo virus disease still spreading in Uganda?
+> **A:** No. According to the latest WHO situation report (30 August 2026), Uganda has not reported any new Bundibugyo virus disease cases for more than 42 days, so the outbreak there is considered over by WHO's 42‑day rule [2].
+> *Cited: WHO AFRO situation report (30 Aug 2026). The first version answered "yes" from a 9 August passage about DRC; see [Version 2](#version-2-putting-the-newest-report-first).*
 
 > **Q:** On what date was Nigeria declared free of Ebola transmission?
 > **A:** Nigeria was declared free of Ebola transmission on 20 October 2014, when WHO announced that the 42‑day period with no new cases had been reached【1】. A separate source notes that Nigeria was certified Ebola‑free on 21 October 2014【4】.
@@ -39,12 +46,15 @@ sources.csv → download.py → data/raw/ → ingest.py: parse, chunk, add docum
                                                            ↓
 question → hybrid retrieval: embeddings + BM25 keyword search, merged with reciprocal rank fusion
                                                            ↓
+            asks about the current situation? → put the newest situation report's best 2 passages first
+                                                           ↓
             best embedding score below threshold? → refuse without calling the model
                                                            ↓
             answer.py: 5 numbered passages + rules → llm.py → answer with [n] citations, or a refusal
 ```
 
 - **Retrieval:** hybrid search over 1,469 chunks of about 220 words each. Embeddings (`BAAI/bge-small-en-v1.5` via fastembed, run locally) find passages that mean the same as the question. BM25 finds exact terms such as case counts, laboratory names and dates. The two rankings are merged with reciprocal rank fusion, and the top 5 passages go to the model.
+- **Recency:** for a question about the current situation with no date in it ("still spreading?", "what is the case fatality ratio?"), the 2 best passages from the newest situation report go first and are marked "latest report" in the prompt. This applies only to the Bundibugyo reports, a series where each report replaces the last; a newer guideline doesn't replace an older one on a different subject.
 - **Document headers:** each chunk is searched together with its document's title and publisher, so a question naming its source ("Nigeria's NCDC guideline") can find a passage that doesn't name it. The model sees only the passage text.
 - **Generation:** `openai/gpt-oss-120b` on Groq, temperature 0, low reasoning effort. All model calls go through one wrapper (`src/llm.py`), so the provider is a configuration setting.
 - **Rules given to the model:** use only the passages, cite every claim, refuse when the answer isn't there, give the date for any figure, keep virus species apart, and report disagreements between sources.
@@ -78,17 +88,17 @@ Expected answers were written from the documents and checked with `scripts/find_
 
 ### Results
 
-| Metric | Baseline | Final |
-|---|---|---|
-| Answer contains the expected facts (automatic) | 73% (24/33) | 88% (29/33) |
-| Cites an expected document | 76% (25/33) | 91% (30/33) |
-| Answerable questions wrongly refused | 6/33 | 1/33 |
-| Unanswerable questions correctly refused | 6/6 | 6/6 |
-| **Manually reviewed against the sources** | 24 correct, 8 partial, 7 wrong: 62% (72% with partial as half) | **32 correct, 4 partial, 3 wrong: 82% (87% with partial as half)** |
+| Metric | Baseline | Final | v2 (recency) |
+|---|---|---|---|
+| Answer contains the expected facts (automatic) | 73% (24/33) | 88% (29/33) | 91% (30/33) |
+| Cites an expected document | 76% (25/33) | 91% (30/33) | 94% (31/33) |
+| Answerable questions wrongly refused | 6/33 | 1/33 | 1/33 |
+| Unanswerable questions correctly refused | 6/6 | 6/6 | 6/6 |
+| **Manually reviewed against the sources** | 24 correct, 8 partial, 7 wrong: 62% (72% with partial as half) | 32 correct, 4 partial, 3 wrong: 82% (87% with partial as half) | **34 correct, 3 partial, 2 wrong: 87% (91% with partial as half)** |
 
 Automatic scores cover the 33 answerable questions; the manual review covers all 39, including the 6 unanswerable ones.
 
-Baseline: embeddings only (all-MiniLM-L6-v2), no document headers, top 5. Final: hybrid retrieval with bge-small-en-v1.5 and document headers, top 5. The model and prompt were the same in both. Full reports: [`baseline`](eval/runs/20261104-1022-baseline.md), [`final`](eval/runs/20261113-1132-bge-hybrid-final.md), and the [grading notes](eval/runs/final-grading-notes.md) explaining every answer graded below correct in both runs. Both runs were graded to the same standard: where they gave the same answer, they got the same grade.
+Baseline: embeddings only (all-MiniLM-L6-v2), no document headers, top 5. Final: hybrid retrieval with bge-small-en-v1.5 and document headers, top 5. The model and prompt were the same in both. v2: the final setup plus recency (below), with one prompt rule extended to use the "latest report" label. Full reports: [`baseline`](eval/runs/20261104-1022-baseline.md), [`final`](eval/runs/20261113-1132-bge-hybrid-final.md), [`v2`](eval/runs/20261221-1414-v2-recency.md), and grading notes explaining every answer graded below correct ([baseline and final](eval/runs/final-grading-notes.md), [v2](eval/runs/v2-grading-notes.md)). All runs were graded to the same standard: where two runs gave the same answer, they got the same grade.
 
 ### What I changed, and why
 
@@ -107,24 +117,44 @@ Retrieval can be measured without calling the model, so I built a retrieval-only
 - **Hybrid rather than keyword search alone.** BM25 on its own also reached 26/27 at top 5, partly because the test questions reuse the documents' terms. Embeddings did better on paraphrased questions (rank 1 vs 4 for "How does Ebola spread from person to person?"), so hybrid should hold up better with real users' wording.
 - **5 passages, not 8.** Going to 8 added nothing for the final setup and would add about 900 tokens to every call (each question currently uses about 1,700).
 
-The keyword check in the retrieval test can be fooled. For the COVID confirmed-case definition, it counted a hit because a page-1 passage mentions "NAAT" in passing, while the actual definition, in an annex table on page 24, was never retrieved.
+The keyword check in the retrieval test can be fooled. For the COVID confirmed-case definition, it counted a hit because a page-1 passage mentions "NAAT" in passing, while the actual definition, in an annex table on page 24, was never retrieved. (v2 fixes this check; see below.)
+
+### Version 2: putting the newest report first
+
+Three of the 7 imperfect answers in the final version used figures from the wrong date. Two of them (b07, b09) asked about the present ("what is the CFR?", "still spreading?") and were answered from older situation reports, because nothing in retrieval knew which report was newest.
+
+**The change** ([`src/retrieve.py`](src/retrieve.py)):
+
+1. A question "wants the latest" if it asks about the present (*still, currently, latest, so far*) or asks for a changing figure (*how many, total, case fatality*), and doesn't anchor itself to a moment (*as of 21 June, when WHO declared…, in 2014*).
+2. If most of the retrieved passages belong to an outbreak series (the Bundibugyo reports), the 2 best passages from that series' newest report are put first. "Best" uses the same embedding and keyword scores as the main search.
+3. Those passages are labelled "latest report in this collection" in the prompt, and the date rule tells the model to answer current-status questions from them and give their date.
+
+**Measuring it.** The retrieval check couldn't test date questions, because their expected answers only say "must contain a date". I added a `passage_keywords` column to [`eval/questions.csv`](eval/questions.csv) naming what the right passage contains: for b09, "Uganda" and "42 days", which only the 30 August report has. The same column fixes the c04 false hit above. With that stricter check (31 questions):
+
+| Setup | Top 5 | Top 8 | Top 10 |
+|---|---|---|---|
+| Hybrid (final) | 27/31 | 28/31 | 29/31 |
+| **Hybrid + recency (v2)** | **29/31** | **30/31** | **31/31** |
+
+The b07 passage went from not in the top 10 to rank 1, b09 from not in the top 10 to rank 2, and b06 from rank 2 to 1. No other question moved. Taking 3 passages from the newest report instead of 2 gave identical results, so it stays at 2. In the full run, both questions are now answered correctly.
+
+**Two honest caveats.** The cue words were chosen with the three date questions in view, so this is partly fitted to the test set; the unit tests check other phrasings, but a real user's wording would test it properly. And one result moved the other way: b13 went from correct to partial (see [v2 grading notes](eval/runs/v2-grading-notes.md)). c09 improved without being targeted, so the run-to-run wording of the model accounts for about a question either way.
+
+**Tried and dropped: chunking by section.** To rescue the COVID case definition (c04), I rebuilt chunking around headings: drop running page headers, start a chunk at each heading, and add the heading to the chunk's search text. With keyword search, the definition passage moved from 12th to 15th; the corpus has several genuinely similar "definition" passages (reinfection, contacts, NCDC's own definitions). Detecting headings in these PDFs also needed rule after rule (wrapped captions, bullet lists with lost bullet symbols, footnote numbers), so I reverted it rather than change every chunk for no measured gain. Hybrid retrieval now ranks the right passage 6th, just outside the 5 the model sees.
 
 ### Where it still fails
 
-The 7 answers graded below fully correct fall into three groups:
+The 5 answers graded below fully correct in v2:
 
-1. **Using the wrong date's figures (3).**
-   - Asked whether Bundibugyo is still spreading in Uganda, the model said yes, citing "intense transmission" from the 9 August report. That passage is about DRC, not Uganda, and the 30 August report says Uganda's outbreak is over (no new cases for over 42 days). The newest report wasn't retrieved.
-   - Asked for case numbers at the emergency declaration (15–16 May), it gave the 18 May figures (516 suspected cases) without their date. The 15 May figures (246 cases) were also in the retrieved passages.
-   - Asked for the case fatality ratio, it gave correctly dated figures for June and August but missed the latest one (48.4% on 30 August).
-2. **Misreading or under-using a retrieved passage (3).** The NCDC answer put mild cases in single rooms, but the guideline says that's for *suspected* cases, and it added "general wards", which the guideline doesn't mention. Two other answers were incomplete: one listed only older adults as a high-priority vaccination group, and one gave a secondary recommendation instead of the main one.
-3. **Retrieval miss (1).** The COVID confirmed-case definition sits in an annex table that wasn't retrieved, so the model refused. The refusal was reasonable given what it was shown, but the question counts as wrongly refused because the answer is in the corpus.
+1. **A figure from the wrong moment (1).** Asked for case numbers when WHO declared the emergency (15–16 May), the model gave the 18 May figures (516 suspected cases). Recency correctly leaves this question alone, since it's anchored to an event, but the model still picked the later figure.
+2. **Retrieval miss (1).** The COVID confirmed-case definition ranks 6th, so the model never sees it and refuses.
+3. **Incomplete or misleading answers (3).** Two answers give part of what the passage says: only some of the high-priority vaccination groups, and a secondary recommendation instead of the main one. One opens "Yes" to whether Ervebo can prevent Bundibugyo, then correctly says it's only licensed for Zaire ebolavirus and is being trialled.
 
-Possible next steps: favour the most recent report when a question asks about current status, and retrieve tables and annexes better.
+Possible next steps: event-anchored date questions ("when WHO declared…"), retrieving 6 passages for questions that ask for a definition, and a larger test set with questions written by other people, so changes like recency are tested on wording I didn't choose.
 
 **A case where the test was wrong, not the model.** Asked whether Ervebo can prevent Bundibugyo, the model said it is licensed only for Zaire ebolavirus but that 20,000 doses had been allocated for a Phase 3 trial against Bundibugyo. My expected answer came from the WHO fact sheet, so I first suspected a hallucination. Searching the documents showed the claim is in the 30 August situation report, so I corrected the expected answer. Expected answers have to be checked against the whole corpus, not just the document I had in mind.
 
-**Scoring honesty.** The first scoring run under-counted the model. gpt-oss writes citations as `【2】` rather than `[2]`, and writes numbers like `1,048` with non-breaking spaces, so correct answers were marked wrong. I fixed the scorer, not the answers, and all numbers above use the corrected scorer.
+**Scoring honesty.** The first scoring run under-counted the model. gpt-oss writes citations as `【2】` rather than `[2]`, and writes numbers like `1,048` with non-breaking spaces, so correct answers were marked wrong. I fixed the scorer, not the answers, and all numbers above use the corrected scorer. The v2 run needed one more fix of the same kind: the date check didn't accept "30 Aug", only "30 August". Re-scoring the earlier runs with it changes nothing.
 
 ## Engineering notes
 
@@ -178,4 +208,4 @@ tests/                     offline tests
 
 ## Limitations
 
-This is a prototype, not a clinical or public-health tool. It knows only what is in 17 documents, those documents go out of date, and the latest situation report in the corpus is from 30 August 2026. The test set has 39 questions, so differences of one or two questions between setups are within noise. The automatic scores are approximate, and the manual review was done by the author.
+This is a prototype, not a clinical or public-health tool. It knows only what is in 17 documents, those documents go out of date, and the latest situation report in the corpus is from 30 August 2026. The test set has 39 questions, so differences of one or two questions between setups are within noise; the v2 gain is three questions improved and one worse. The automatic scores are approximate, and the manual review was done by the author.
