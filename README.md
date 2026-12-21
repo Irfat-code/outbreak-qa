@@ -9,7 +9,7 @@ Ask a question about the 2026 Bundibugyo Ebola outbreak (DRC and Uganda), Nigeri
 - **1 of 33** answerable questions wrongly refused, down from 6 in the baseline, after fixing retrieval
 - **"Is it still spreading?"** questions now answered from the newest situation report: v2 puts that report first when a question asks about the current situation
 
-**Demo:** `streamlit run app.py` shows each answer with its sources and the passages the model saw (see [Run it](#run-it)).
+**Try it: [ask-outbreak-app.streamlit.app](https://ask-outbreak-app.streamlit.app/)**. Each answer comes with its sources and the passages the model saw. The example questions are free; live questions are limited to 10 per visit to stay within the free model quota. If the app has been idle it takes a minute to wake up.
 
 **Example answers** (from the evaluation runs, spacing tidied):
 
@@ -182,7 +182,7 @@ python -m eval.run_eval --label my-run
 streamlit run app.py                # the demo app, opens in your browser
 ```
 
-To host the demo on [Streamlit Community Cloud](https://share.streamlit.io): sign in with GitHub, create an app from this repository with `app.py` as the main file, choose Python 3.12 under Advanced settings, and add `GROQ_API_KEY = "your-key"` in the Secrets box. The index is in the repository, so nothing else needs uploading.
+The live demo runs on Streamlit Community Cloud. To host your own copy on [Streamlit Community Cloud](https://share.streamlit.io): sign in with GitHub, create an app from this repository with `app.py` as the main file, choose Python 3.12 under Advanced settings, and add `GROQ_API_KEY = "your-key"` in the Secrets box. The index is in the repository, so nothing else needs uploading.
 
 The demo shows each answer with numbered sources and the 5 passages the model was given. Example questions show saved answers from the evaluation run (only ones graded correct), so they cost no API calls. Live questions are capped at 10 per visit (`MAX_QUESTIONS_PER_SESSION`) and repeated questions are cached, to stay within the free model quota.
 
