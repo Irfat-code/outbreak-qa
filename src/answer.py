@@ -13,7 +13,9 @@ source passages provided. Rules:
 2. If the passages do not contain the answer, reply exactly: {REFUSAL_TEXT}
 3. Do not use outside knowledge, even if you are confident.
 4. Figures change over time. When you give a number, say the date it refers to
-   (from the passage or its publication date).
+   (from the passage or its publication date). If the question asks about the current
+   situation, answer from the passage marked "latest report" and give its date; mention
+   older figures only as history.
 5. Keep virus species apart: Bundibugyo virus, Zaire ebolavirus (Ebola virus) and
    Sudan virus are different. Do not apply a fact about one to another.
 6. If passages disagree, say so and give both, with their sources.
@@ -24,7 +26,8 @@ def format_context(chunks: list[dict]) -> str:
     blocks = []
     for i, c in enumerate(chunks, 1):
         date = c.get("pub_date") or "date unknown"
-        blocks.append(f"[{i}] {c['title']} ({c['publisher']}, {date}, p.{c['page']})\n{c['text']}")
+        latest = " - latest report in this collection" if c.get("latest_report") else ""
+        blocks.append(f"[{i}] {c['title']} ({c['publisher']}, {date}, p.{c['page']}){latest}\n{c['text']}")
     return "\n\n".join(blocks)
 
 

@@ -21,7 +21,7 @@ import shutil
 import unicodedata
 from pathlib import Path
 
-from src.config import LLM_MODEL, LLM_PROVIDER, MIN_RETRIEVAL_SCORE, TOP_K
+from src.config import LATEST_CHUNKS, LLM_MODEL, LLM_PROVIDER, MIN_RETRIEVAL_SCORE, RECENCY, TOP_K
 
 HERE = Path(__file__).resolve().parent
 OUT = "results"            # file stem; subset (--only) runs use "results_only"
@@ -159,7 +159,8 @@ def write_report(results: list[dict], errors: list[dict], label: str | None) -> 
     lines = [
         "# Evaluation results", "",
         f"- Run: {dt.datetime.now():%Y-%m-%d %H:%M}" + (f"  |  label: `{label}`" if label else ""),
-        f"- Model: `{LLM_PROVIDER}/{LLM_MODEL}`  |  top_k={TOP_K}  |  min_score={MIN_RETRIEVAL_SCORE}",
+        f"- Model: `{LLM_PROVIDER}/{LLM_MODEL}`  |  top_k={TOP_K}  |  min_score={MIN_RETRIEVAL_SCORE}"
+        f"  |  recency={'on, ' + str(LATEST_CHUNKS) + ' passages' if RECENCY else 'off'}",
         f"- Questions scored: {len(results)}"
         + (f"  |  **not run (API errors): {len(errors)}** - re-run with `--resume`" if errors else ""), "",
         "| Metric | Score |", "|---|---|",

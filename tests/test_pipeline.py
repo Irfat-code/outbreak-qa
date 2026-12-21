@@ -347,3 +347,74 @@ def test_normalize_date_handles_excel_formats():
     assert normalize_date("2020-03") == "2020-03" and normalize_date("2017") == "2017"
     assert normalize_date("03/2020") == "2020-03"
     assert normalize_date("") == ""
+
+
+# --- Recency: current-status questions get the newest report ----------------------
+def _series_chunks():
+    """Three reports on one outbreak plus one guideline. Only the newest report says the
+    outbreak in Uganda is over; the older ones match the question's words better."""
+    base = {"title": "Sitrep", "publisher": "WHO AFRO", "page": 1, "header": "Sitrep DRC | Uganda"}
+    return [
+        dict(base, doc_id="sit01", pub_date="2026-05-18", topic="bdbv",
+             text="Uganda reported new Bundibugyo virus disease cases, still spreading in Kampala"),
+        dict(base, doc_id="sit06", pub_date="2026-06-21", topic="bdbv",
+             text="Bundibugyo virus disease is still spreading in Uganda with linked cases"),
+        dict(base, doc_id="sit16", pub_date="2026-08-30", topic="bdbv",
+             text="Bundibugyo virus disease response continues with vaccination trial in DRC"),
+        dict(base, doc_id="sit16", pub_date="2026-08-30", topic="bdbv",
+             text="Uganda has not reported new cases for more than 42 days; its outbreak is over"),
+        dict(base, doc_id="covid_ipc", pub_date="2023-12-21", topic="covid",
+             text="COVID-19 still spreading in many countries, masks recommended"),
+    ]
+
+
+def test_wants_latest_status_and_undated_figures_only():
+    from src.retrieve import wants_latest
+    assert wants_latest("Is Bundibugyo virus disease still spreading in Uganda?")
+    assert wants_latest("What is the case fatality ratio of the outbreak?")
+    assert wants_latest("How many people have died so far?")
+    assert not wants_latest("How many confirmed cases as of 21 June 2026?")      # dated
+    assert not wants_latest("How many cases were there when WHO declared a PHEIC?")
+    assert not wants_latest("How many people died in Nigeria's 2014 outbreak?")
+    assert not wants_latest("How does Ebola spread from person to person?")      # not a figure
+
+
+def test_add_latest_puts_newest_reports_best_passage_first(monkeypatch):
+    import src.retrieve as rt
+    monkeypatch.setattr(rt, "SERIES_TOPICS", {"bdbv"})
+    monkeypatch.setattr(rt, "LATEST_CHUNKS", 1)
+    chunks = _series_chunks()
+    # main-search scores: the older reports score highest, then the newest report's
+    # Uganda passage (3) above its other passage (2)
+    scores = [np.array([0.9, 0.95, 0.3, 0.6, 0.1])]
+    q = "Is Bundibugyo virus disease still spreading in Uganda?"
+    top, latest = rt.add_latest(q, [1, 0, 3], chunks, 3, scores)
+    assert top[0] == 3 and latest == {3}         # newest report's best passage goes first
+    assert top[1:] == [1, 0]                     # the rest keep their order, k respected
+
+
+def test_add_latest_leaves_dated_and_non_series_questions_alone(monkeypatch):
+    import src.retrieve as rt
+    monkeypatch.setattr(rt, "SERIES_TOPICS", {"bdbv"})
+    chunks = _series_chunks()
+    scores = [np.ones(len(chunks))]
+    assert rt.add_latest("How many cases in Uganda as of 21 June 2026?", [1, 0], chunks, 2, scores) \
+        == ([1, 0], set())
+    # COVID guidance isn't a series of reports: a newer guideline doesn't replace an older one
+    assert rt.add_latest("Is COVID-19 still spreading?", [4, 0], chunks, 2, scores)[1] == set()
+    monkeypatch.setattr(rt, "RECENCY", False)
+    assert rt.add_latest("Is it still spreading in Uganda?", [1, 0], chunks, 2, scores)[1] == set()
+
+
+def test_latest_passage_is_labelled_in_prompt():
+    from src.answer import format_context
+    c = dict(_series_chunks()[3], latest_report=True)
+    assert "latest report in this collection" in format_context([c])
+    assert "latest report" not in format_context([_series_chunks()[1]])
+
+
+def test_retrieval_eval_prefers_passage_keywords():
+    from eval.retrieval_eval import passage_keywords
+    row = {"expected_keywords": "re:\\d+ august;48.4", "passage_keywords": "Uganda;42 days"}
+    assert passage_keywords(row) == ["Uganda", "42 days"]
+    assert passage_keywords({"expected_keywords": "re:x;48.4", "passage_keywords": ""}) == ["48.4"]

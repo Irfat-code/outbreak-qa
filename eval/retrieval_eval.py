@@ -25,9 +25,15 @@ HERE = Path(__file__).resolve().parent
 
 
 def passage_keywords(row: dict) -> list[str]:
-    """Keyword groups that should appear in the source passage. Regex groups
-    (e.g. 'the answer must contain a date' or 'no/not') describe the answer's
-    wording, not the passage, so they're left out."""
+    """Keyword groups that should appear in the source passage.
+
+    If the question has its own passage_keywords, use those. They exist for questions where
+    the answer keywords don't pin down the right passage: the date questions (only the newest
+    report has the right figure) and c04 (a page-1 passage mentions NAAT in passing, which
+    used to count as a hit). Otherwise use expected_keywords minus regex groups, which
+    describe the answer's wording ('must contain a date'), not the passage."""
+    if (row.get("passage_keywords") or "").strip():
+        return groups(row["passage_keywords"])
     return [g for g in groups(row["expected_keywords"]) if not g.strip().startswith("re:")]
 
 
@@ -38,17 +44,21 @@ def first_hit_rank(order, chunks: list[dict], kws: list[str], max_k: int):
     return None
 
 
-def rankings(question: str, vectors, bm25_state, embed) -> dict:
+def rankings(question: str, vectors, bm25_state, embed, chunks=None) -> dict:
     from src.backends import bm25_score
-    from src.retrieve import rrf_merge
+    from src.retrieve import add_latest, rrf_merge
     dense = vectors @ embed(question)
     bm25 = bm25_score(bm25_state, question)
     n = len(dense)
-    return {
+    hybrid = rrf_merge([dense, bm25], k=n)
+    out = {
         "embeddings": list(np.argsort(-dense)),
         "bm25": list(np.argsort(-bm25)),
-        "hybrid": rrf_merge([dense, bm25], k=n),
+        "hybrid": hybrid,
     }
+    if chunks is not None:
+        out["hybrid+recency"] = add_latest(question, hybrid, chunks, n, [dense, bm25])[0]
+    return out
 
 
 def evaluate(rows, chunks, vectors, bm25_state, embed, ks):
@@ -59,13 +69,13 @@ def evaluate(rows, chunks, vectors, bm25_state, embed, ks):
         if row["should_refuse"] == "yes" or not kws:
             continue
         ranks = {m: first_hit_rank(order, chunks, kws, max_k)
-                 for m, order in rankings(row["question"], vectors, bm25_state, embed).items()}
+                 for m, order in rankings(row["question"], vectors, bm25_state, embed, chunks).items()}
         per_q.append({"qid": row["qid"], "question": row["question"], "keywords": ";".join(kws), **ranks})
     return per_q
 
 
 def report(per_q: list[dict], ks: list[int], settings: dict | None = None, label: str | None = None) -> str:
-    methods = ["embeddings", "bm25", "hybrid"]
+    methods = [m for m in ["embeddings", "bm25", "hybrid", "hybrid+recency"] if m in per_q[0]]
     n = len(per_q)
     s = settings or {}
     lines = ["# Retrieval evaluation (no model calls)", "",
@@ -81,9 +91,10 @@ def report(per_q: list[dict], ks: list[int], settings: dict | None = None, label
         cells = [f"{sum(1 for q in per_q if q[m] and q[m] <= k)}/{n}" for k in ks]
         lines.append(f"| {m} | " + " | ".join(cells) + " |")
     lines += ["", "## Rank of first answer-bearing passage (blank = not in top "
-              f"{max(ks)})", "", "| qid | embeddings | bm25 | hybrid | keywords |", "|---|---|---|---|---|"]
+              f"{max(ks)})", "", "| qid | " + " | ".join(methods) + " | keywords |", "|---|" + "---|" * (len(methods) + 1)]
     for q in per_q:
-        lines.append(f"| {q['qid']} | {q['embeddings'] or ''} | {q['bm25'] or ''} | {q['hybrid'] or ''} | {q['keywords']} |")
+        lines.append(f"| {q['qid']} | " + " | ".join(str(q[m] or "") for m in methods)
+                     + f" | {q['keywords']} |")
     lines += ["", "_Keyword matching is approximate: a passage can contain the words without "
               "answering the question. Spot-check misses with scripts/find_text.py._"]
     return "\n".join(lines) + "\n"

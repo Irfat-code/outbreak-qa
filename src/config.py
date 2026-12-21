@@ -45,4 +45,14 @@ MIN_RETRIEVAL_SCORE = float(os.getenv("MIN_RETRIEVAL_SCORE",
                                       "4.0" if RETRIEVER == "bm25" else "0.30"))
 # For "hybrid", the threshold is applied to the embedding (cosine) score.
 
+# --- Recency -----------------------------------------------------------------
+# Topics whose documents are successive reports on the same outbreak, so a newer one
+# replaces an older one's figures. For "current status" questions ("still spreading?",
+# "what is the CFR?") the best passages from the newest report in the topic are added
+# to the top-k. Guidelines (COVID, Ebola care) aren't listed: a newer guideline on a
+# different subject doesn't replace an older one.
+RECENCY = os.getenv("RECENCY", "1") == "1"
+SERIES_TOPICS = {"bundibugyo_2026"}
+LATEST_CHUNKS = int(os.getenv("LATEST_CHUNKS", "2"))   # passages taken from the newest report
+
 REFUSAL_TEXT = "Not in these documents."
